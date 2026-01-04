@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modo Fácil</title>
+    <link rel="stylesheet" href="css/easy-mode.css">
+</head>
+<body>
+    <div id="money-container">
+        <p>
+            <span class="money-display">
+                <span id="money-value">300</span>
+                <img src="img/banknote-bank-and-note-money-and-bank-free-png.webp" alt="dinheiro" id="nota">
+            </span>
+        </p>
+    </div>
+    <div id="keep-playing">
+        <div class="panel" role="dialog" aria-modal="true">
+            <h1>Deseja Continuar?</h1>
+            <div id="keep-buttons">
+                <button id="yes-button">Sim</button>
+                <button id="no-button">Não</button>
+            </div>
+            <p id="dica">BBB</p>
+        </div>
+    </div>
+    <!-- overlay mostrado quando o jogador ACERTA: exibe o cheque (aposta * 2) -->
+    <div id="win-playing">
+        <div class="panel" role="dialog" aria-modal="true">
+            <h1>Cheque Recebido!</h1>
+            <p id="cheque-amount">€0.00</p>
+            <div>
+                <button id="win-continue">Continuar</button>
+            </div>
+        </div>
+    </div>
+    <!-- overlay mostrado quando o jogador FICA SEM DINHEIRO -->
+    <div id="out-playing">
+        <div class="panel" role="dialog" aria-modal="true">
+            <h1>Ficou sem dinheiro</h1>
+            <p>Deseja reabastecer +300€ para continuar a jogar?</p>
+            <div id="out-buttons">
+                <button id="refill-button">Reabastecer +300€</button>
+            </div>
+        </div>
+    </div>
+    <div id="main-container">
+        <h1>Adivinhe o número</h1>
+        <p>Escolha um número entre 1 e 10 e tente adivinhar o número que o computador escolheu!</p>
+        <div id="buttons">
+            <input type="number" name="aposta" id="aposta" placeholder="1 a 10">
+            <button id="jogar" onclick="play()">Jogar</button>
+            <input type="number" name="dinheiro" id="dinheiro" placeholder="Valor da aposta">     
+        </div>
+        <p id="resultado"></p>
+        <script>
+            // número de tentativas na sessão atual (reinicia quando acerta)
+            let attempts = 0;
+            // número secreto desta rodada (permanente entre tentativas até acertar)
+            let secret = null;
+
+            // chamada quando o usuário clica em "Sim" no overlay: permite editar a aposta
+            function again() {
+                // o handler do botão "Sim" já fecha o overlay antes de chamar aqui;
+                // apenas focamos e selecionamos o campo de número para permitir alteração
+                const apostaInput = document.getElementById('aposta');
+                if (apostaInput) {
+                    apostaInput.focus();
+                    try { apostaInput.select(); } catch (e) { /* some browsers */ }
+                }
+            }
+
+            function play() {
+                const moneyEl = document.getElementById("money-value");
+                let dinheiro = parseFloat(moneyEl.innerText) || 0;
+                const numero = parseInt(document.getElementById("aposta").value, 10);
+                const aposta = parseFloat(document.getElementById("dinheiro").value);
+
+                if (isNaN(numero) || numero < 1 || numero > 10) {
+                    document.getElementById("resultado").innerText = "Por favor, insira um número válido entre 1 e 10.";
+                    return;
+                }
+
+                if (isNaN(aposta) || aposta <= 0) {
+                    document.getElementById("resultado").innerText = "Por favor, insira um valor de aposta válido.";
+                    return;
+                }
+
+                if (aposta > dinheiro) {
+                    document.getElementById("resultado").innerText = "Você não tem dinheiro suficiente para essa aposta.";
+                    return;
+                }
+
+                // iniciar rodada: gerar número secreto apenas se ainda não existir
+                if (secret === null) secret = Math.floor(Math.random() * 10) + 1;
+
+                // contar tentativa atual
+                attempts += 1;
+
+                if (secret === numero) {
+                    // acerto: atualiza dinheiro e mostra cheque (aposta * 2)
+                    dinheiro += aposta;
+                    const message = `Parabéns! Adivinhaste em ${attempts} tentativa${attempts > 1 ? 's' : ''} (nº sorteado: ${secret}).`;
+                    document.getElementById("resultado").innerText = message;
+                    const cheque = (aposta * 2) || 0;
+                    // mostra overlay de cheque
+                    if (typeof showWin === 'function') showWin(cheque);
+                    else setTimeout(()=>{ if (typeof showWin === 'function') showWin(cheque); }, 80);
+                    attempts = 0;
+                    // rodada terminou — limpar segredo para próxima rodada
+                    secret = null;
+                } else {
+                    // erro: atualiza dinheiro e mostra overlay de continuar
+                    dinheiro -= aposta;
+                    document.getElementById("resultado").innerText = `Que pena! Perdeste ${aposta.toFixed(2)}€.`;
+                    if (typeof showKeep === 'function') showKeep();
+                    else setTimeout(()=>{ if (typeof showKeep === 'function') showKeep(); }, 80);
+                }
+
+                // atualizar UI do dinheiro
+                moneyEl.innerText = dinheiro.toFixed(2);
+                // se o jogador ficou sem dinheiro, mostrar overlay de reabastecer
+                if (dinheiro <= 0) {
+                    if (typeof showOutOfMoney === 'function') showOutOfMoney();
+                    else setTimeout(()=>{ if (typeof showOutOfMoney === 'function') showOutOfMoney(); }, 80);
+                }
+            }
+        </script>
+    </div>
+    <script>
+        // Overlay show/hide helpers
+        (function(){
+            const keep = document.getElementById('keep-playing');
+            const yes = document.getElementById('yes-button');
+            const no = document.getElementById('no-button');
+
+            if (!keep) return;
+
+            function showKeep(){ 
+                keep.classList.add('show');
+                // bloquear o campo de aposta/valor para que não possa ser alterado
+                const dinheiroInput = document.getElementById('dinheiro');
+                if (dinheiroInput) dinheiroInput.disabled = true;
+                const jogarBtn = document.getElementById('jogar');
+                if (jogarBtn) jogarBtn.disabled = true;
+            }
+            function hideKeep(){ 
+                keep.classList.remove('show');
+                // reabilitar inputs quando o overlay for fechado
+                const dinheiroInput = document.getElementById('dinheiro');
+                if (dinheiroInput) dinheiroInput.disabled = false;
+                const jogarBtn = document.getElementById('jogar');
+                if (jogarBtn) jogarBtn.disabled = false;
+            }
+
+            // expose for other scripts if needed
+            window.showKeep = showKeep;
+            window.hideKeep = hideKeep;
+
+            // click on backdrop closes
+            keep.addEventListener('click', (e)=>{ if (e.target === keep) hideKeep(); });
+
+            if (yes) yes.addEventListener('click', (e)=>{ hideKeep(); if (typeof again === 'function') again(); });
+            if (no) no.addEventListener('click', ()=>{
+                // fechar o overlay e permitir que o jogador altere aposta/número
+                hideKeep();
+                // forçar novo número secreto na próxima jogada
+                try { secret = null; attempts = 0; } catch(e) {}
+                // focar o campo do número para facilitar edição
+                const apostaInput = document.getElementById('aposta');
+                if (apostaInput) { apostaInput.focus(); try { apostaInput.select(); } catch(e){} }
+                // se após a perda o saldo estiver <= 0, mostrar o modal para reabastecer
+                const moneyEl = document.getElementById('money-value');
+                const dinheiro = moneyEl ? (parseFloat(moneyEl.innerText) || 0) : 0;
+                if (dinheiro <= 0) {
+                    if (typeof showOutOfMoney === 'function') showOutOfMoney();
+                    else setTimeout(()=>{ if (typeof showOutOfMoney === 'function') showOutOfMoney(); }, 80);
+                }
+            });
+
+            // win overlay handlers
+            const win = document.getElementById('win-playing');
+            function showWin(amount){
+                if (!win) return;
+                const amountEl = document.getElementById('cheque-amount');
+                if (amountEl) amountEl.innerText = `€${Number(amount).toFixed(2)}`;
+                win.classList.add('show');
+                // permitir alterar o valor da aposta quando venceu
+                const dinheiroInput = document.getElementById('dinheiro');
+                if (dinheiroInput) {
+                    dinheiroInput.disabled = false;
+                }
+            }
+            function hideWin(){ if (win) win.classList.remove('show'); }
+            window.showWin = showWin;
+            window.hideWin = hideWin;
+
+            // out-of-money overlay handlers
+            const out = document.getElementById('out-playing');
+            function showOutOfMoney(){
+                if (!out) return;
+                out.classList.add('show');
+                const dinheiroInput = document.getElementById('dinheiro');
+                if (dinheiroInput) dinheiroInput.disabled = true;
+                const jogarBtn = document.getElementById('jogar');
+                if (jogarBtn) jogarBtn.disabled = true;
+            }
+            function hideOutOfMoney(){
+                if (!out) return;
+                out.classList.remove('show');
+                const dinheiroInput = document.getElementById('dinheiro');
+                if (dinheiroInput) dinheiroInput.disabled = false;
+                const jogarBtn = document.getElementById('jogar');
+                if (jogarBtn) jogarBtn.disabled = false;
+            }
+            window.showOutOfMoney = showOutOfMoney;
+            window.hideOutOfMoney = hideOutOfMoney;
+
+            if (out) {
+                out.addEventListener('click', (e)=>{ if (e.target === out) hideOutOfMoney(); });
+                const refill = document.getElementById('refill-button');
+                if (refill) refill.addEventListener('click', ()=>{
+                    const moneyEl = document.getElementById('money-value');
+                    let dinheiro = parseFloat(moneyEl.innerText) || 0;
+                    dinheiro += 300;
+                    moneyEl.innerText = dinheiro.toFixed(2);
+                    hideOutOfMoney();
+                    // focar campo de aposta/valor após reabastecer
+                    const dinheiroInput = document.getElementById('dinheiro');
+                    if (dinheiroInput) { dinheiroInput.disabled = false; dinheiroInput.focus(); try{ dinheiroInput.select(); } catch(e){} }
+                });
+            }
+
+            if (win) {
+                win.addEventListener('click', (e)=>{ if (e.target === win) hideWin(); });
+                const winContinue = document.getElementById('win-continue');
+                if (winContinue) winContinue.addEventListener('click', ()=>{
+                    hideWin();
+                    // ao continuar depois de vencer, permitir e focar o campo de aposta (valor)
+                    const dinheiroInput = document.getElementById('dinheiro');
+                    if (dinheiroInput) {
+                        dinheiroInput.disabled = false;
+                        dinheiroInput.focus();
+                        try { dinheiroInput.select(); } catch (e) {}
+                    }
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
